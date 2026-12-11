@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>熊よけ鈴 音響コントローラー（マスキング対応版）</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px 0;
+      background-color: #1a1a1a;
+      color: #fff;
+      user-select: none;
+      box-sizing: border-box;
+    }
+
+    /* 初回位置情報リクエストバナー */
+    .gps-prompt-banner {
+      width: 100%;
+      background: #0275d8;
+      color: #fff;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 12px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    }
+    .gps-prompt-btn {
+      background: #fff;
+      color: #0275d8;
+      border: none;
+      padding: 5px 12px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+    .gps-prompt-btn:active { transform: scale(0.95); }
+
+    /* メインカード */
+    .main-card {
+      background: #2a2a2a;
+      padding: 20px;
+      border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 340px;
+      border: 1px solid #3a3a3a;
+      position: relative;
+      box-sizing: border-box;
+    }
+
+    /* 危険接近時の警告アニメーション */
+    .main-card.danger-zone {
+      border: 2px solid #ff3333;
+      animation: dangerPulse 1s infinite alternate;
+    }
+    @keyframes dangerPulse {
+      0% { box-shadow: 0 0 15px rgba(255, 51, 51, 0.4); }
+      100% { box-shadow: 0 0 35px rgba(255, 51, 51, 0.9); }
+    }
+
+    /* ヘッダー */
+    .header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .app-title {
+      font-size: 14px;
+      font-weight: bold;
+      color: #eee;
+      letter-spacing: 0.5px;
+    }
+    .icon-btn {
+      background: #3a3a3a;
+      border: 1px solid #555;
+      color: #fff;
+      border-radius: 50%;
+      width: 36px;
+      height: 36px;
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s;
+    }
+    .icon-btn:hover { background: #4a4a4a; }
+
+    /* 接近アラートバナー */
+    .proximity-alert {
+      display: none;
+      width: 100%;
+      background-color: #d9534f;
+      color: #fff;
+      padding: 8px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 12px;
+      box-sizing: border-box;
+      animation: blink 0.8s infinite alternate;
+    }
+    @keyframes blink { from { opacity: 1; } to { opacity: 0.6; } }
+
+    /* モード切替タブ */
+    .mode-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      width: 100%;
+      margin-bottom: 10px;
+    }
+    .mode-btn {
+      padding: 8px 4px;
+      background: #333;
+      border: 1px solid #444;
+      color: #ccc;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+      text-align: center;
+      font-weight: bold;
+    }
+    .mode-btn.selected {
+      background: #f0ad4e;
+      border-color: #f0ad4e;
+      color: #1a1a1a;
+    }
+
+    /* 環境解析モニターパネル */
+    .env-monitor-box {
+      width: 100%;
+      background: #202020;
+      border: 1px solid #363636;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      box-sizing: border-box;
+      font-size: 11px;
+      color: #bbb;
+    }
+    .env-monitor-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .env-monitor-row:last-child {
+      margin-bottom: 0;
+    }
+    .env-badge {
+      font-weight: bold;
+      color: #5bc0de;
+    }
+    .env-meter-bg {
+      width: 100%;
+      height: 6px;
+      background: #333;
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .env-meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #5cb85c, #f0ad4e, #d9534f);
+      transition: width 0.15s ease;
+    }
+
+    /* メイン発音ボタン */
+    .bell-btn {
+      width: 124px;
+      height: 124px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(145deg, #d9534f, #c9302c);
+      color: white;
+      font-size: 22px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(217, 83, 79, 0.4);
+      margin: 8px 0 4px 0;
+      transition: transform 0.1s, background 0.2s;
+    }
+    .bell-btn:active { transform: scale(0.95); }
+    .bell-btn.active {
+      background: linear-gradient(145deg, #5cb85c, #4cae4c);
+      box-shadow: 0 6px 25px rgba(92, 184, 92, 0.6);
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(92, 184, 92, 0.7); }
+      70% { box-shadow: 0 0 0 15px rgba(92, 184, 92, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(92, 184, 92, 0); }
+    }
+
+    /* メイン画面のタイマー表示エリア */
+    .timer-display-box {
+      width: 100%;
+      background: #202020;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin: 6px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-sizing: border-box;
+    }
+    .timer-info {
+      display: flex;
+      flex-direction: column;
+    }
+    .timer-title {
+      font-size: 10px;
+      color: #aaa;
+    }
+    .timer-countdown {
+      font-size: 14px;
+      font-weight: bold;
+      color: #5bc0de;
+      font-family: monospace;
+    }
+    .timer-reset-btn {
+      background: #4a4a4a;
+      border: 1px solid #666;
+      color: #fff;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      cursor: pointer;
+    }
+    .timer-reset-btn:hover { background: #5a5a5a; }
+
+    /* 音色選択タブ */
+    .sound-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      width: 100%;
+      margin: 6px 0 8px 0;
+    }
+    .sound-btn {
+      padding: 8px 4px;
+      background: #333;
+      border: 1px solid #444;
+      color: #ccc;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+      text-align: center;
+      line-height: 1.3;
+    }
+    .sound-btn.selected {
+      background: #0275d8;
+      border-color: #0275d8;
+      color: #fff;
+      font-weight: bold;
+    }
+
+    /* フェーダーコントロール */
+    .fader-container {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      background: #202020;
+      width: 100%;
+      padding: 14px 0;
+      border-radius: 12px;
+      border: 1px solid #333;
+      box-sizing: border-box;
+      margin-top: 6px;
+    }
+    .fader-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .fader-label { font-size: 11px; color: #aaa; margin-bottom: 6px; }
+    .fader-val { font-size: 12px; font-weight: bold; color: #5bc0de; margin-top: 6px; }
+    .fader-input {
+      appearance: none;
+      -webkit-appearance: slider-vertical;
+      width: 18px;
+      height: 96px;
+      background: #444;
+      outline: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .fader-input:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .status {
+      margin-top: 10px;
+      font-size: 11px;
+      color: #999;
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    /* 安全注意書き */
+    .safety-note {
+      margin-top: 10px;
+      padding: 8px 10px;
+      width: 100%;
+      box-sizing: border-box;
+      background: rgba(240, 173, 78, 0.1);
+      border: 1px solid rgba(240, 173, 78, 0.35);
+      border-radius: 8px;
+      font-size: 10px;
+      color: #e0c088;
+      line-height: 1.45;
+    }
+
+    /* 設定・情報モーダル */
+    .modal-overlay {
+      display: none;
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(15, 15, 15, 0.96);
+      border-radius: 20px;
+      flex-direction: column;
+      padding: 20px;
+      box-sizing: border-box;
+      z-index: 20;
+      overflow-y: auto;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #444;
+      padding-bottom: 10px;
+      margin-bottom: 15px;
+    }
+    .modal-title { font-size: 15px; font-weight: bold; color: #f0ad4e; }
+    .section-title { font-size: 12px; color: #aaa; font-weight: bold; margin: 12px 0 6px 0; }
+
+    .modal-input, .modal-select {
+      width: 100%;
+      padding: 8px;
+      margin-bottom: 8px;
+      background: #282828;
+      border: 1px solid #444;
+      color: #fff;
+      border-radius: 6px;
+      font-size: 12px;
+      box-sizing: border-box;
+    }
+
+    .file-input-label {
+      display: block;
+      width: 100%;
+      padding: 8px;
+      margin-bottom: 8px;
+      background: #333;
+      border: 1px dashed #666;
+      color: #aaa;
+      border-radius: 6px;
+      font-size: 11px;
+      text-align: center;
+      cursor: pointer;
+      box-sizing: border-box;
+    }
+    .file-input-label:hover { background: #3a3a3a; color: #fff; }
+
+    .action-btn {
+      width: 100%;
+      padding: 9px;
+      background: #4a4a4a;
+      border: none;
+      color: #fff;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: bold;
+      margin-top: 5px;
+    }
+    .action-btn.report-btn { background: #d9534f; }
+    .action-btn.active-gps { background: #5cb85c; }
+    .action-btn.error-gps { background: #d9534f; }
+
+    .timer-flex-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .form-msg {
+      font-size: 11px;
+      text-align: center;
+      margin-top: 6px;
+      min-height: 16px;
+      font-weight: bold;
+      transition: opacity 0.3s;
+    }
+
+    .report-list {
+      max-height: 120px;
+      overflow-y: auto;
+      background: #202020;
+      padding: 6px;
+      border-radius: 6px;
+      font-size: 11px;
+      border: 1px solid #333;
+    }
+    .report-item {
+      padding: 6px 0;
+      border-bottom: 1px solid #333;
+      color: #f0ad4e;
+    }
+    .report-img {
+      width: 100%;
+      max-height: 80px;
+      object-fit: cover;
+      border-radius: 4px;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="mainCard" class="main-card">
+  <!-- 初回位置情報リクエストバナー -->
+  <div id="gpsPromptBanner" class="gps-prompt-banner" style="display: none;">
+    <span>出没危険エリアを判定するため位置情報を許可してください</span>
+    <button id="allowGpsBannerBtn" class="gps-prompt-btn">許可して追尾開始</button>
+  </div>
+
+  <!-- ヘッダー -->
+  <div class="header">
+    <span class="app-title">熊よけ音響装置</span>
+    <button id="openSettingsBtn" class="icon-btn" title="設定画面を開く">⚙️</button>
+  </div>
+
+  <!-- 接近アラートバナー -->
+  <div id="proximityAlert" class="proximity-alert">直近1か月以内のクマ出没エリア接近中！</div>
+
+  <!-- 動作モード切替タブ -->
+  <div class="mode-selector">
+    <button id="modeManualBtn" class="mode-btn selected">完全手動モード</button>
+    <button id="modeEnvBtn" class="mode-btn">環境変動モード</button>
+  </div>
+
+  <!-- 環境音解析モニター（環境変動モード時表示） -->
+  <div id="envMonitorBox" class="env-monitor-box" style="display: none;">
+    <div class="env-monitor-row">
+      <span>環境騒音レベル: <strong id="envLevelText" class="env-badge">--</strong></span>
+      <span>ゲート: <strong id="envGateText" style="color:#5cb85c;">待機中</strong></span>
+    </div>
+    <div class="env-monitor-row">
+      <span>選択帯域: <strong id="envBandText" style="color:#f0ad4e;">--</strong></span>
+      <span>掃引幅: <strong id="envSweepText" style="color:#ccc;">--</strong></span>
+    </div>
+    <div class="env-meter-bg">
+      <div id="envMeterFill" class="env-meter-fill"></div>
+    </div>
+  </div>
+
+  <!-- メインボタン -->
+  <button id="bellBtn" class="bell-btn">START</button>
+
+  <!-- タイマー情報表示エリア -->
+  <div id="timerDisplayBox" class="timer-display-box" style="display: none;">
+    <div class="timer-info">
+      <span class="timer-title">自動停止タイマー</span>
+      <span id="mainTimerDisplay" class="timer-countdown">未設定</span>
+    </div>
+    <button id="resetTimerBtn" class="timer-reset-btn">タイマーリセット</button>
+  </div>
+
+  <!-- 音の種類 見出しラベル -->
+  <div class="fader-label" style="margin-top: 8px; width: 100%; text-align: center;">音の種類（マスキング耐性設計）</div>
+
+  <!-- 音色切替タブ -->
+  <div class="sound-selector">
+    <button class="sound-btn selected" data-type="bell">複合金属鈴<br><span style="font-size:9px;opacity:0.8;">(非整数次倍音)</span></button>
+    <button class="sound-btn" data-type="sweep">FMスイープ<br><span style="font-size:9px;opacity:0.8;">(帯域掃引・高検知)</span></button>
+    <button class="sound-btn" data-type="square">警報ビープ<br><span style="font-size:9px;opacity:0.8;">(矩形波・手動向き)</span></button>
+    <button class="sound-btn" data-type="sawtooth">警告ホーン<br><span style="font-size:9px;opacity:0.8;">(鋸歯状波・倍音)</span></button>
+  </div>
+
+  <!-- 主要イコライザー (縦型バー) -->
+  <div class="fader-container">
+    <div class="fader-group">
+      <span class="fader-label">音量</span>
+      <input type="range" id="volFader" class="fader-input" min="0" max="100" value="70" orient="vertical">
+      <span id="volVal" class="fader-val">70%</span>
+    </div>
+
+    <div class="fader-group">
+      <span class="fader-label">基準周波数</span>
+      <input type="range" id="freqFader" class="fader-input" min="1200" max="4200" step="50" value="2200" orient="vertical">
+      <span id="freqVal" class="fader-val">2200Hz</span>
+    </div>
+
+    <div class="fader-group">
+      <span class="fader-label">速度</span>
+      <input type="range" id="speedFader" class="fader-input" min="250" max="2000" step="50" value="800" orient="vertical">
+      <span id="speedVal" class="fader-val">0.8秒</span>
+    </div>
+  </div>
+
+  <div id="status" class="status">STARTで指定ペースで連続発音します</div>
+
+  <div class="safety-note">
+    <strong>※安全上の注意:</strong> スマホ単体の音圧には限界があります。沢音・強風下や見通しの悪い場所では外部スピーカーや物理的な熊鈴・声出し・ベアスプレー等と併用してください。
+  </div>
+
+  <!-- 設定 ＆ 出没情報モーダル -->
+  <div id="settingsModal" class="modal-overlay">
+    <div class="modal-header">
+      <span class="modal-title">⚙️ システム設定 / 情報</span>
+      <button id="closeSettingsBtn" class="icon-btn">✕</button>
+    </div>
+
+    <!-- タイマー設定 -->
+    <div class="section-title">タイマー設定 (自動オフ)</div>
+    <select id="timerSelect" class="modal-select">
+      <option value="0">なし (手動で停止)</option>
+      <option value="5">5分後に自動停止</option>
+      <option value="15">15分後に自動停止</option>
+      <option value="30">30分後に自動停止</option>
+      <option value="60">60分後に自動停止</option>
+      <option value="custom">カスタム指定 (分)</option>
+    </select>
+    <div id="customTimerGroup" style="display: none;" class="timer-flex-row">
+      <input type="number" id="customTimerMinutes" class="modal-input" placeholder="分数を入力 (例: 45)" min="1" max="1440" />
+    </div>
+    <div id="timerStatusText" style="font-size:11px; color:#aaa; margin-bottom:5px; line-height: 1.3;">タイマー: 未設定</div>
+
+    <!-- GPS & 危険感知設定 -->
+    <div class="section-title" style="margin-top:15px;">位置情報 (GPS) 設定</div>
+    <button id="gpsBtn" class="action-btn">GPS常時追尾を開始</button>
+    <div id="gpsStatusText" style="font-size:11px; color:#aaa; margin-top:5px; line-height: 1.3;">GPS: 未作動</div>
+
+    <!-- 出没情報投稿（写真対応） -->
+    <div class="section-title" style="margin-top:15px;">クマ出没情報の投稿</div>
+    <input type="text" id="reportLoc" class="modal-input" placeholder="場所（必須: 例 〇〇山 3合目）" />
+    <select id="reportDanger" class="modal-select">
+      <option value="足跡・フンを発見">足跡・痕跡あり</option>
+      <option value="遠くで目撃">遠くで目撃</option>
+      <option value="近距離で遭遇！">近距離で遭遇</option>
+    </select>
+    <input type="text" id="reportMemo" class="modal-input" placeholder="状況メモ（必須）" />
+
+    <!-- 写真投稿用のファイル入力 -->
+    <label class="file-input-label">
+      現場の写真を添える (任意)
+      <input type="file" id="reportImgInput" accept="image/*" style="display:none;">
+    </label>
+    <div id="fileStatusText" style="font-size:10px; color:#888; margin-bottom:8px; text-align:center;">画像未選択</div>
+
+    <button id="sendReportBtn" class="action-btn report-btn">目撃スポットを投稿登録</button>
+    <div id="formMsg" class="form-msg"></div>
+
+    <div class="section-title" style="margin-top:15px;">登録目撃スポット一覧 (直近1か月)</div>
+    <div id="reportList" class="report-list">
+      <div style="color:#777;">直近1か月の登録情報はありません</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let isAppActive = false;
+  let isDangerMode = false;
+  let audioCtx = null;
+  let loopTimer = null;
+  let watchPositionId = null;
+
+  // タイマー関連変数
+  let timerCountdownInterval = null;
+  let timerDurationMinutes = 0;
+  let timerRemainingSeconds = 0;
+
+  // モード・環境解析管理
+  let currentMode = 'manual'; // 'manual' または 'environment'
+  let micStream = null;
+  let analyser = null;
+  let micInterval = null;
+
+  // 発音ゲート（自己発音・残響の誤検出防止用タイムスタンプ）
+  let lastSoundEndTime = 0;
+  const POST_SOUND_GUARD_MS = 240; // 発音終了後240msはマイク計測を休止
+
+  // 環境解析で算出された動的パラメータ
+  let envAdaptiveParams = {
+    volumePercent: 70,
+    baseFreq: 2200,
+    sweepSpan: 400,
+    bandLabel: '1.8-2.8kHz',
+    noiseScore: 0
+  };
+
+  let currentSoundType = 'bell'; // 'bell' | 'sweep' | 'square' | 'sawtooth'
+  let currentCoords = null;
+  let reportDatabase = [];
+  let selectedImageData = null;
+
+  const ONE_MONTH_MS = 30 * 24 * 60 * 60 * 1000;
+
+  // DOM要素
+  const mainCard = document.getElementById('mainCard');
+  const gpsPromptBanner = document.getElementById('gpsPromptBanner');
+  const allowGpsBannerBtn = document.getElementById('allowGpsBannerBtn');
+  const proximityAlert = document.getElementById('proximityAlert');
+  const bellBtn = document.getElementById('bellBtn');
+  const openSettingsBtn = document.getElementById('openSettingsBtn');
+  const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+  const settingsModal = document.getElementById('settingsModal');
+  const gpsBtn = document.getElementById('gpsBtn');
+  const gpsStatusText = document.getElementById('gpsStatusText');
+  const reportImgInput = document.getElementById('reportImgInput');
+  const fileStatusText = document.getElementById('fileStatusText');
+  const sendReportBtn = document.getElementById('sendReportBtn');
+  const formMsg = document.getElementById('formMsg');
+
+  // 環境モニターDOM
+  const envMonitorBox = document.getElementById('envMonitorBox');
+  const envLevelText = document.getElementById('envLevelText');
+  const envGateText = document.getElementById('envGateText');
+  const envBandText = document.getElementById('envBandText');
+  const envSweepText = document.getElementById('envSweepText');
+  const envMeterFill = document.getElementById('envMeterFill');
+
+  // タイマー関連DOM要素
+  const timerSelect = document.getElementById('timerSelect');
+  const customTimerGroup = document.getElementById('customTimerGroup');
+  const customTimerMinutes = document.getElementById('customTimerMinutes');
+  const timerStatusText = document.getElementById('timerStatusText');
+  const timerDisplayBox = document.getElementById('timerDisplayBox');
+  const mainTimerDisplay = document.getElementById('mainTimerDisplay');
+  const resetTimerBtn = document.getElementById('resetTimerBtn');
+
+  const volFader = document.getElementById('volFader');
+  const freqFader = document.getElementById('freqFader');
+  const speedFader = document.getElementById('speedFader');
+  const volVal = document.getElementById('volVal');
+  const freqVal = document.getElementById('freqVal');
+  const speedVal = document.getElementById('speedVal');
+  const reportList = document.getElementById('reportList');
+  const statusEl = document.getElementById('status');
+
+  const modeManualBtn = document.getElementById('modeManualBtn');
+  const modeEnvBtn = document.getElementById('modeEnvBtn');
+
+  function showFormMessage(msg, isError = false) {
+    formMsg.textContent = msg;
+    formMsg.style.color = isError ? '#ff6b6b' : '#5cb85c';
+    setTimeout(() => { formMsg.textContent = ''; }, 3500);
+  }
+
+  function calculateDistance(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.sin(dLon/2) * Math.sin(dLon/2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  }
+
+  // --- タイマーUI & 内部設定処理 ---
+  timerSelect.addEventListener('change', () => {
+    customTimerGroup.style.display = timerSelect.value === 'custom' ? 'flex' : 'none';
+    resetTimerToSetting();
+  });
+
+  customTimerMinutes.addEventListener('input', resetTimerToSetting);
+  resetTimerBtn.addEventListener('click', resetTimerToSetting);
+
+  function getSelectedTimerMinutes() {
+    const val = timerSelect.value;
+    if (val === 'custom') {
+      const minutes = parseInt(customTimerMinutes.value, 10);
+      return (isNaN(minutes) || minutes <= 0) ? 0 : minutes;
+    }
+    return parseInt(val, 10);
+  }
+
+  function resetTimerToSetting() {
+    const minutes = getSelectedTimerMinutes();
+    timerDurationMinutes = minutes;
+    timerRemainingSeconds = minutes * 60;
+
+    if (minutes > 0) {
+      timerStatusText.textContent = `タイマー: ${minutes}分後に自動停止設定中`;
+      timerStatusText.style.color = '#5bc0de';
+      timerDisplayBox.style.display = 'flex';
+    } else {
+      timerStatusText.textContent = 'タイマー: 未設定';
+      timerStatusText.style.color = '#aaa';
+      timerDisplayBox.style.display = 'none';
+    }
+
+    updateTimerDisplay();
+
+    if (isAppActive && minutes > 0) {
+      startTimerCountdown();
+    } else if (minutes === 0) {
+      stopTimerCountdown();
+    }
+  }
+
+  function startTimerCountdown() {
+    stopTimerCountdown();
+    if (timerRemainingSeconds <= 0) return;
+
+    updateTimerDisplay();
+    timerCountdownInterval = setInterval(() => {
+      timerRemainingSeconds--;
+      if (timerRemainingSeconds <= 0) {
+        stopAppByTimer();
+      } else {
+        updateTimerDisplay();
+      }
+    }, 1000);
+  }
+
+  function stopTimerCountdown() {
+    if (timerCountdownInterval) {
+      clearInterval(timerCountdownInterval);
+      timerCountdownInterval = null;
+    }
+  }
+
+  function stopAppByTimer() {
+    if (isAppActive) {
+      isAppActive = false;
+      bellBtn.textContent = 'START';
+      bellBtn.classList.remove('active');
+      statusEl.textContent = 'タイマーにより自動停止しました';
+      stopLoop();
+      stopTimerCountdown();
+      updateTimerDisplay();
+    }
+  }
+
+  function updateTimerDisplay() {
+    if (timerDurationMinutes <= 0) {
+      mainTimerDisplay.textContent = '未設定';
+      return;
+    }
+    if (timerRemainingSeconds <= 0) {
+      mainTimerDisplay.textContent = '時間終了';
+      return;
+    }
+    const min = Math.floor(timerRemainingSeconds / 60);
+    const sec = timerRemainingSeconds % 60;
+    mainTimerDisplay.textContent = `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  }
+
+  function updateStatusText() {
+    if (!isAppActive) {
+      statusEl.textContent = '停止中';
+      return;
+    }
+    if (isDangerMode) {
+      statusEl.textContent = '⚠️ 危険エリア接近中：緊急高出力・高頻度発音中';
+      return;
+    }
+    statusEl.textContent = currentMode === 'environment'
+      ? '環境変動モードで動作中（無音区間で帯域別ノイズ解析中）'
+      : '手動モードで動作中';
+  }
+
+  // --- モード切替処理 ---
+  modeManualBtn.addEventListener('click', () => switchMode('manual'));
+  modeEnvBtn.addEventListener('click', () => switchMode('environment'));
+
+  async function switchMode(mode) {
+    if (mode === 'manual') {
+      currentMode = 'manual';
+      modeManualBtn.classList.add('selected');
+      modeEnvBtn.classList.remove('selected');
+      envMonitorBox.style.display = 'none';
+      volFader.disabled = false;
+      freqFader.disabled = false;
+      speedFader.disabled = false;
+      stopEnvironmentListening();
+      updateValues();
+      updateStatusText();
+      if (isAppActive) restartLoop();
+    } else {
+      const success = await initMicrophone();
+      if (success) {
+        currentMode = 'environment';
+        modeEnvBtn.classList.add('selected');
+        modeManualBtn.classList.remove('selected');
+        envMonitorBox.style.display = 'block';
+        volFader.disabled = true;
+        freqFader.disabled = true;
+        speedFader.disabled = false; // 速度は手動設定を維持
+        startEnvironmentListening();
+        updateStatusText();
+        if (isAppActive) restartLoop();
+      } else {
+        currentMode = 'manual';
+        modeManualBtn.classList.add('selected');
+        modeEnvBtn.classList.remove('selected');
+        envMonitorBox.style.display = 'none';
+      }
+    }
+  }
+
+  // --- マイクアクセス初期化（ブラウザのノイズ抑制・AGC・AECを無効化） ---
+  async function initMicrophone() {
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert('お使いのブラウザはマイク入力に対応していません。');
+        return false;
+      }
+
+      if (!micStream) {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          },
+          video: false
+        });
+        localStorage.setItem('mic_allowed', 'true');
+      }
+
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+      }
+
+      if (!analyser) {
+        const source = audioCtx.createMediaStreamSource(micStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = 0.65;
+        source.connect(analyser);
+      }
+      return true;
+    } catch (err) {
+      console.error('マイクアクセスの拒否またはエラー:', err);
+      alert('環境変動モードを使用するにはマイクへのアクセス許可が必要です。');
+      return false;
+    }
+  }
+
+  // --- 帯域別ノイズ解析＆低ノイズ帯域選択ロジック ---
+  function computeBandAverageEnergy(freqData, sampleRate, fftSize, minHz, maxHz) {
+    const nyquist = sampleRate / 2;
+    const binHz = nyquist / freqData.length;
+    const startBin = Math.max(0, Math.floor(minHz / binHz));
+    const endBin = Math.min(freqData.length - 1, Math.ceil(maxHz / binHz));
+
+    if (endBin < startBin) return 0;
+
+    // 対数/パワー領域（0..1）に変換して平均化
+    let powerSum = 0;
+    let count = 0;
+    for (let i = startBin; i <= endBin; i++) {
+      const norm = freqData[i] / 255; // 0.0 〜 1.0
+      powerSum += norm * norm;
+      count++;
+    }
+    const rmsNorm = count > 0 ? Math.sqrt(powerSum / count) : 0;
+    return rmsNorm * 100; // 0 〜 100 の相対スコア
+  }
+
+  function startEnvironmentListening() {
+    if (micInterval) clearInterval(micInterval);
+    if (!analyser || !audioCtx) return;
+
+    const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+    // マスキング耐性を考慮した候補帯域（森林減衰と上方拡散のバランスを考慮）
+    const candidateBands = [
+      { min: 1400, max: 2200, center: 1800, label: '1.4-2.2kHz', lowPen: 1.00 },
+      { min: 2000, max: 3000, center: 2500, label: '2.0-3.0kHz', lowPen: 1.03 },
+      { min: 2800, max: 3800, center: 3300, label: '2.8-3.8kHz', lowPen: 1.06 },
+      { min: 3500, max: 4600, center: 4000, label: '3.5-4.6kHz', lowPen: 1.09 }
+    ];
+
+    micInterval = setInterval(() => {
+      if (!analyser || !audioCtx || currentMode !== 'environment') return;
+
+      const nowMs = performance.now();
+      const isGuarded = nowMs < lastSoundEndTime + POST_SOUND_GUARD_MS;
+
+      if (isGuarded) {
+        envGateText.textContent = '発音ゲート中';
+        envGateText.style.color = '#f0ad4e';
+        return;
+      }
+
+      envGateText.textContent = '計測中';
+      envGateText.style.color = '#5cb85c';
+
+      analyser.getByteFrequencyData(dataArray);
+      const sampleRate = audioCtx.sampleRate;
+
+      // 500Hz〜5500Hzの全体環境騒音スコア（0〜100）
+      const overallNoise = computeBandAverageEnergy(dataArray, sampleRate, analyser.fftSize, 500, 5500);
+      // 低周波帯域（200Hz〜1200Hz：渓流・風・足音等のマスキング源）
+      const lowFreqNoise = computeBandAverageEnergy(dataArray, sampleRate, analyser.fftSize, 200, 1200);
+
+      // 各候補帯域のノイズレベルを評価し、最もノイズが少ない帯域を選択
+      let bestBand = candidateBands[1];
+      let bestScore = Infinity;
+
+      for (const band of candidateBands) {
+        const bandNoise = computeBandAverageEnergy(dataArray, sampleRate, analyser.fftSize, band.min, band.max);
+        // 低周波が強い場合は高域側へわずかにバイアスをかけるが、極端な高域ノイズは避ける
+        const score = bandNoise * band.lowPen;
+        if (score < bestScore) {
+          bestScore = score;
+          bestBand = band;
+        }
+      }
+
+      // 騒音レベルに応じた音量・FMスイープ幅の決定
+      let targetVolPercent = 65;
+      let sweepSpan = 350;
+      let levelLabel = '静音・弱風';
+
+      if (overallNoise < 12) {
+        targetVolPercent = 55;
+        sweepSpan = 250;
+        levelLabel = '静音・弱風';
+      } else if (overallNoise < 32) {
+        const ratio = (overallNoise - 12) / (32 - 12);
+        targetVolPercent = Math.round(60 + ratio * 25); // 60% -> 85%
+        sweepSpan = Math.round(300 + ratio * 500);     // 300Hz -> 800Hz
+        levelLabel = lowFreqNoise > overallNoise * 1.2 ? '風・沢音(中)' : '環境騒音(中)';
+      } else {
+        const ratio = Math.min(1, (overallNoise - 32) / 35);
+        targetVolPercent = Math.round(85 + ratio * 15); // 85% -> 100%
+        sweepSpan = Math.round(800 + ratio * 600);     // 800Hz -> 1400Hz
+        levelLabel = '高騒音(沢/雨/風)';
+      }
+
+      envAdaptiveParams = {
+        volumePercent: targetVolPercent,
+        baseFreq: bestBand.center,
+        sweepSpan: sweepSpan,
+        bandLabel: bestBand.label,
+        noiseScore: overallNoise
+      };
+
+      // UIフェーダーおよびモニター表示の更新
+      volFader.value = targetVolPercent;
+      freqFader.value = Math.min(4200, Math.max(1200, bestBand.center));
+
+      envLevelText.textContent = `${levelLabel} (${Math.round(overallNoise)})`;
+      envBandText.textContent = `${bestBand.label} (${bestBand.center}Hz)`;
+      envSweepText.textContent = `±${Math.round(sweepSpan / 2)}Hz`;
+      envMeterFill.style.width = `${Math.min(100, Math.round(overallNoise * 1.5))}%`;
+
+      updateValues();
+    }, 180);
+  }
+
+  function stopEnvironmentListening() {
+    if (micInterval) {
+      clearInterval(micInterval);
+      micInterval = null;
+    }
+    if (micStream) {
+      micStream.getTracks().forEach(track => track.stop());
+      micStream = null;
+    }
+    analyser = null;
+  }
+
+  // --- 音色切替処理 ---
+  document.querySelectorAll('.sound-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const targetBtn = e.currentTarget;
+      document.querySelectorAll('.sound-btn').forEach(b => b.classList.remove('selected'));
+      targetBtn.classList.add('selected');
+      currentSoundType = targetBtn.getAttribute('data-type');
+    });
+  });
+
+  // --- パラメータ更新 ---
+  function updateValues() {
+    let vol = parseInt(volFader.value, 10);
+    let freq = parseInt(freqFader.value, 10);
+    let intervalMs = parseInt(speedFader.value, 10);
+
+    if (isDangerMode) {
+      vol = 100;
+      intervalMs = 300;
+      volVal.textContent = '100% (MAX)';
+      speedVal.textContent = '0.3秒 (緊急)';
+    } else {
+      volVal.textContent = vol + '%';
+      speedVal.textContent = (intervalMs / 1000).toFixed(1) + '秒';
+    }
+
+    freqVal.textContent = freq + 'Hz';
+    return {
+      volume: vol / 100,
+      frequency: freq,
+      interval: intervalMs,
+      sweepSpan: currentMode === 'environment' ? envAdaptiveParams.sweepSpan : 450
+    };
+  }
+
+  volFader.addEventListener('input', updateValues);
+  freqFader.addEventListener('input', updateValues);
+  speedFader.addEventListener('input', updateValues);
+
+  speedFader.addEventListener('change', () => {
+    updateValues();
+    if (isAppActive) restartLoop();
+  });
+
+  openSettingsBtn.addEventListener('click', () => settingsModal.style.display = 'flex');
+  closeSettingsBtn.addEventListener('click', () => settingsModal.style.display = 'none');
+
+  reportImgInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        selectedImageData = evt.target.result;
+        fileStatusText.textContent = `画像選択済み (${file.name})`;
+        fileStatusText.style.color = '#5cb85c';
+      };
+      reader.readAsDataURL(file);
+    } else {
+      selectedImageData = null;
+      fileStatusText.textContent = '画像未選択';
+      fileStatusText.style.color = '#888';
+    }
+  });
+
+  // --- GPS位置情報取得 ---
+  gpsBtn.addEventListener('click', requestGPSPosition);
+  allowGpsBannerBtn.addEventListener('click', requestGPSPosition);
+
+  function requestGPSPosition() {
+    if (!navigator.geolocation) {
+      gpsStatusText.textContent = 'お使いのブラウザはGPS非対応です。';
+      return;
+    }
+    if (watchPositionId !== null) {
+      navigator.geolocation.clearWatch(watchPositionId);
+      watchPositionId = null;
+    }
+    gpsStatusText.textContent = '位置情報の許可を確認中...';
+    navigator.geolocation.getCurrentPosition(
+      () => {
+        gpsPromptBanner.style.display = 'none';
+        localStorage.setItem('gps_allowed', 'true');
+        startWatchGPS();
+      },
+      (error) => { handleGPSError(error); },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  }
+
+  function startWatchGPS() {
+    watchPositionId = navigator.geolocation.watchPosition(
+      (position) => {
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+        currentCoords = { lat, lon };
+
+        gpsPromptBanner.style.display = 'none';
+        localStorage.setItem('gps_allowed', 'true');
+        gpsBtn.textContent = 'GPS作動中 (常時追尾)';
+        gpsBtn.classList.remove('error-gps');
+        gpsBtn.classList.add('active-gps');
+        gpsStatusText.textContent = `緯度: ${lat.toFixed(4)}, 経度: ${lon.toFixed(4)}`;
+        checkProximityDanger();
+      },
+      (error) => { handleGPSError(error); },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  }
+
+  function handleGPSError() {
+    gpsBtn.textContent = 'GPSエラー (再試行)';
+    gpsBtn.classList.remove('active-gps');
+    gpsBtn.classList.add('error-gps');
+    gpsStatusText.textContent = '位置情報の取得に失敗しました。';
+  }
+
+  function checkProximityDanger() {
+    if (!currentCoords) return;
+    const nowTime = Date.now();
+    const isNear = reportDatabase.some(rep => {
+      if ((nowTime - rep.timestamp) > ONE_MONTH_MS) return false;
+      const dist = calculateDistance(currentCoords.lat, currentCoords.lon, rep.lat, rep.lon);
+      return dist <= 500;
+    });
+
+    const prevDanger = isDangerMode;
+    isDangerMode = isNear;
+
+    if (isDangerMode) {
+      proximityAlert.style.display = 'block';
+      mainCard.classList.add('danger-zone');
+    } else {
+      proximityAlert.style.display = 'none';
+      mainCard.classList.remove('danger-zone');
+    }
+
+    updateValues();
+    updateStatusText();
+
+    // 危険状態が変化し、発音ループ動作中であれば間隔を即時更新
+    if (prevDanger !== isDangerMode && isAppActive) {
+      restartLoop();
+    }
+  }
+
+  sendReportBtn.addEventListener('click', () => {
+    const loc = document.getElementById('reportLoc').value.trim();
+    const danger = document.getElementById('reportDanger').value;
+    const memo = document.getElementById('reportMemo').value.trim();
+
+    if (!loc || !memo) {
+      showFormMessage('場所と状況メモの両方を入力してください', true);
+      return;
+    }
+
+    const now = new Date();
+    const timeStr = `${now.getMonth()+1}/${now.getDate()} ${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    const newReport = {
+      id: Date.now(),
+      loc: loc,
+      danger: danger,
+      memo: memo,
+      image: selectedImageData,
+      timestamp: Date.now(),
+      timeStr: timeStr,
+      lat: currentCoords ? currentCoords.lat : 35.6895,
+      lon: currentCoords ? currentCoords.lon : 139.6917
+    };
+
+    reportDatabase.unshift(newReport);
+    renderReportList();
+
+    document.getElementById('reportLoc').value = '';
+    document.getElementById('reportMemo').value = '';
+    reportImgInput.value = '';
+    selectedImageData = null;
+    fileStatusText.textContent = '画像未選択';
+    fileStatusText.style.color = '#888';
+
+    checkProximityDanger();
+    showFormMessage(`目撃スポット（${loc}）を登録しました！`, false);
+  });
+
+  function renderReportList() {
+    reportList.innerHTML = '';
+    const nowTime = Date.now();
+    const activeReports = reportDatabase.filter(rep => (nowTime - rep.timestamp) <= ONE_MONTH_MS);
+
+    if (activeReports.length === 0) {
+      reportList.innerHTML = '<div style="color:#777;">直近1か月の登録情報はありません</div>';
+      return;
+    }
+
+    activeReports.forEach(rep => {
+      const item = document.createElement('div');
+      item.className = 'report-item';
+      item.innerHTML = `
+        [${rep.timeStr}] <b>${rep.loc}</b><br>
+        ┗ <b>${rep.danger}</b> : ${rep.memo}
+        ${rep.image ? `<br><img src="${rep.image}" class="report-img" alt="目撃写真">` : ''}
+      `;
+      reportList.appendChild(item);
+    });
+  }
+
+  // --- マスキング耐性を考慮した発音処理 ---
+  function playSound() {
+    if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+
+    const params = updateValues();
+    const duration = isDangerMode ? 0.22 : Math.min(0.65, Math.max(0.25, params.interval * 0.65 / 1000));
+    const now = audioCtx.currentTime;
+    const peakGain = Math.max(0.001, params.volume * 0.85);
+
+    // 発音終了予定時刻を記録し、マイク解析のゲート期間を設定
+    lastSoundEndTime = performance.now() + duration * 1000;
+
+    if (currentSoundType === 'bell') {
+      // 非整数次倍音（約 1.00f0, 2.76f0, 5.40f0）を重ねた複合金属鈴音
+      const partials = [
+        { ratio: 1.00, amp: 0.55, decay: duration },
+        { ratio: 2.76, amp: 0.30, decay: duration * 0.72 },
+        { ratio: 5.40, amp: 0.15, decay: duration * 0.48 }
+      ];
+
+      partials.forEach(p => {
+        const freq = Math.min(8000, params.frequency * p.ratio);
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        // 金属打撃特有のわずかなピッチ下降・揺らぎ
+        osc.frequency.exponentialRampToValueAtTime(Math.max(200, freq * 0.985), now + p.decay);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(peakGain * p.amp, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + p.decay);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start(now);
+        osc.stop(now + p.decay + 0.02);
+      });
+    } else if (currentSoundType === 'sweep') {
+      // FMスイープ（チャープ）：ノイズのピーク帯域をすり抜けて検知性を高める
+      const halfSpan = params.sweepSpan / 2;
+      const startFreq = Math.max(800, params.frequency - halfSpan);
+      const endFreq = Math.min(7500, params.frequency + halfSpan);
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(startFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peakGain, now + 0.015);
+      gain.gain.setValueAtTime(peakGain * 0.85, now + duration * 0.75);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    } else {
+      // 'square' または 'sawtooth'
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = currentSoundType;
+      osc.frequency.setValueAtTime(params.frequency, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peakGain * 0.75, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+  }
+
+  function startLoop() {
+    stopLoop();
+    playSound();
+    const params = updateValues();
+    loopTimer = setInterval(playSound, params.interval);
+  }
+
+  function restartLoop() {
+    if (!isAppActive) return;
+    stopLoop();
+    const params = updateValues();
+    loopTimer = setInterval(playSound, params.interval);
+  }
+
+  function stopLoop() {
+    if (loopTimer) {
+      clearInterval(loopTimer);
+      loopTimer = null;
+    }
+  }
+
+  // --- メインボタン操作 ---
+  bellBtn.addEventListener('click', async () => {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      await audioCtx.resume();
+    }
+
+    if (!isAppActive) {
+      if (timerDurationMinutes > 0 && timerRemainingSeconds <= 0) {
+        resetTimerToSetting();
+      }
+      isAppActive = true;
+      bellBtn.textContent = 'STOP';
+      bellBtn.classList.add('active');
+      updateStatusText();
+      startLoop();
+      if (timerDurationMinutes > 0) {
+        startTimerCountdown();
+      }
+    } else {
+      isAppActive = false;
+      bellBtn.textContent = 'START';
+      bellBtn.classList.remove('active');
+      updateStatusText();
+      stopLoop();
+      stopTimerCountdown();
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+      const isModalOpen = settingsModal.style.display === 'flex';
+
+      if (activeTag === 'input' || activeTag === 'select' || activeTag === 'textarea' || isModalOpen) {
+        return;
+      }
+      e.preventDefault();
+      bellBtn.click();
+    }
+  });
+
+  // --- 初期化処理 ---
+  window.addEventListener('DOMContentLoaded', async () => {
+    updateValues();
+
+    if (localStorage.getItem('gps_allowed') === 'true') {
+      startWatchGPS();
+    } else {
+      gpsPromptBanner.style.display = 'flex';
+      requestGPSPosition();
+    }
+
+    if (localStorage.getItem('mic_allowed') === 'true') {
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          },
+          video: false
+        });
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        const source = audioCtx.createMediaStreamSource(micStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = 0.65;
+        source.connect(analyser);
+      } catch (e) {
+        console.log('自動マイク復元スキップ');
+      }
+    }
+  });
+</script>
+
+</body>
+</html>
